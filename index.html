@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Touch the RSDKv3</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: sans-serif; color: #fff; }
+    #setup { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #111; z-index: 20; padding: 20px; text-align: center; }
+    #setup input[type="file"] { padding: 12px; background: #222; border: 2px dashed #555; border-radius: 10px; color: #fff; }
+    canvas { width: 100vw; height: 100vh; display: block; object-fit: contain; }
+    #controls { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+    .btn {
+      position: fixed; pointer-events: auto; background: rgba(255, 255, 255, 0.22);
+      border: 2px solid rgba(255, 255, 255, 0.45); color: #fff; font-weight: bold;
+      display: flex; align-items: center; justify-content: center; border-radius: 14px;
+    }
+    .btn.active { background: rgba(255, 255, 255, 0.55); }
+    #up    { bottom: 145px; left: 85px;  width: 58px; height: 58px; font-size: 20px; }
+    #down  { bottom: 25px;  left: 85px;  width: 58px; height: 58px; font-size: 20px; }
+    #left  { bottom: 85px;  left: 25px;  width: 58px; height: 58px; font-size: 20px; }
+    #right { bottom: 85px;  left: 145px; width: 58px; height: 58px; font-size: 20px; }
+    #jump  { bottom: 45px;  right: 35px; width: 85px; height: 85px; border-radius: 50%; font-size: 16px; }
+    #start { top: 20px;     right: 20px; width: 72px; height: 36px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <div id="setup">
+    <h2>Touch the RSDKv3</h2>
+    <p>Select your legal <strong>Data.rsdk</strong> file to start:</p>
+    <input type="file" id="rsdkFile" accept=".rsdk" />
+  </div>
+
+  <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+
+  <div id="controls">
+    <div class="btn" id="up"    data-code="ArrowUp"    data-key="ArrowUp"    data-kc="38">▲</div>
+    <div class="btn" id="down"  data-code="ArrowDown"  data-key="ArrowDown"  data-kc="40">▼</div>
+    <div class="btn" id="left"  data-code="ArrowLeft"  data-key="ArrowLeft"  data-kc="37">◀</div>
+    <div class="btn" id="right" data-code="ArrowRight" data-key="ArrowRight" data-kc="39">▶</div>
+    <div class="btn" id="jump"  data-code="KeyZ"       data-key="z"          data-kc="90">JUMP</div>
+    <div class="btn" id="start" data-code="Enter"      data-key="Enter"      data-kc="13">START</div>
+  </div>
+
+  <script type="module">
+    import { createRSDKv3 } from 'https://jsdelivr.net';
+
+    const fileInput = document.getElementById('rsdkFile');
+    const setupDiv = document.getElementById('setup');
+    const controlsDiv = document.getElementById('controls');
+    const canvas = document.getElementById('canvas');
+
+    const fireKey = (type, code, key, keyCode) => {
+      const opts = { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true };
+      window.dispatchEvent(new KeyboardEvent(type, opts));
+      document.dispatchEvent(new KeyboardEvent(type, opts));
+      canvas.dispatchEvent(new KeyboardEvent(type, opts));
+    };
+
+    document.querySelectorAll('.btn').forEach(btn => {
+      const { code, key, kc } = btn.dataset;
+      const keyCode = Number(kc);
+
+      const press = (e) => {
+        e.preventDefault();
+        btn.classList.add('active');
+        fireKey('keydown', code, key, keyCode);
+      };
+      const release = (e) => {
+        e.preventDefault();
+        btn.classList.remove('active');
+        fireKey('keyup', code, key, keyCode);
+      };
+
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const buffer = await file.arrayBuffer();
+      setupDiv.style.display = 'none';
+      controlsDiv.style.display = 'block';
+
+      const engine = await createRSDKv3({
+        canvas,
+        dataFile: new Uint8Array(buffer)
+      });
+      engine.start();
+    });
+  </script>
+</body>
+</html>
