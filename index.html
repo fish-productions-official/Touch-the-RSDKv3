@@ -6,37 +6,29 @@
   <title>RSDKv3 Touch Web</title>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: sans-serif; color: #fff; }
-    #setup { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #111; z-index: 20; padding: 20px; text-align: center; }
-    #setup input[type="file"] { padding: 12px; background: #222; border: 2px dashed #555; border-radius: 10px; color: #fff; }
-    #status { color: #aaa; font-size: 14px; max-width: 90%; word-break: break-word; }
-    #stage { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
-    #stage canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
-    #controls { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: sans-serif; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: none; z-index: 1; }
+    #controls { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
     .btn {
       position: fixed; pointer-events: auto; background: rgba(255, 255, 255, 0.22);
       border: 2px solid rgba(255, 255, 255, 0.45); color: #fff; font-weight: bold;
       display: flex; align-items: center; justify-content: center; border-radius: 14px;
     }
     .btn.active { background: rgba(255, 255, 255, 0.55); }
-    #up    { bottom: 145px; left: 85px;  width: 58px; height: 58px; font-size: 20px; }
-    #down  { bottom: 25px;  left: 85px;  width: 58px; height: 58px; font-size: 20px; }
-    #left  { bottom: 85px;  left: 25px;  width: 58px; height: 58px; font-size: 20px; }
-    #right { bottom: 85px;  left: 145px; width: 58px; height: 58px; font-size: 20px; }
-    #jump  { bottom: 45px;  right: 35px; width: 85px; height: 85px; border-radius: 50%; font-size: 16px; }
-    #start { top: 20px;     right: 20px; width: 72px; height: 36px; font-size: 12px; }
+    #toggle { top: 20px; left: 20px; padding: 0 12px; height: 36px; font-size: 12px; z-index: 20; }
+    #up     { bottom: 145px; left: 85px;  width: 58px; height: 58px; font-size: 20px; }
+    #down   { bottom: 25px;  left: 85px;  width: 58px; height: 58px; font-size: 20px; }
+    #left   { bottom: 85px;  left: 25px;  width: 58px; height: 58px; font-size: 20px; }
+    #right  { bottom: 85px;  left: 145px; width: 58px; height: 58px; font-size: 20px; }
+    #jump   { bottom: 45px;  right: 35px; width: 85px; height: 85px; border-radius: 50%; font-size: 16px; }
+    #start  { top: 20px;     right: 20px; width: 72px; height: 36px; font-size: 12px; }
   </style>
 </head>
 <body>
 
-  <div id="setup">
-    <h2>RSDKv3 Web Touch</h2>
-    <p>Select your legal <strong>Data.rsdk</strong> file to start:</p>
-    <input type="file" id="rsdkFile" accept=".rsdk" />
-    <div id="status">Ready.</div>
-  </div>
+  <iframe id="gameFrame" src="https://github.io" allow="autoplay; fullscreen"></iframe>
 
-  <div id="stage"></div>
+  <div class="btn" id="toggle">HIDE PAD</div>
 
   <div id="controls">
     <div class="btn" id="up"    data-code="ArrowUp"    data-key="ArrowUp"    data-kc="38">▲</div>
@@ -47,24 +39,32 @@
     <div class="btn" id="start" data-code="Enter"      data-key="Enter"      data-kc="13">START</div>
   </div>
 
-  <script type="module">
-    import Rsdkv3SDK from 'https://jsdelivr.net';
+  <script>
+    const frame = document.getElementById('gameFrame');
+    const controls = document.getElementById('controls');
+    const toggle = document.getElementById('toggle');
 
-    const fileInput = document.getElementById('rsdkFile');
-    const setupDiv = document.getElementById('setup');
-    const controlsDiv = document.getElementById('controls');
-    const statusDiv = document.getElementById('status');
-    const stageDiv = document.getElementById('stage');
+    toggle.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const hidden = controls.style.display === 'none';
+      controls.style.display = hidden ? 'block' : 'none';
+      toggle.textContent = hidden ? 'HIDE PAD' : 'SHOW PAD';
+    }, { passive: false });
 
     const fireKey = (type, code, key, keyCode) => {
       const opts = { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true };
       window.dispatchEvent(new KeyboardEvent(type, opts));
       document.dispatchEvent(new KeyboardEvent(type, opts));
-      const canvas = stageDiv.querySelector('canvas');
-      if (canvas) canvas.dispatchEvent(new KeyboardEvent(type, opts));
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.dispatchEvent(new KeyboardEvent(type, opts));
+        frame.contentDocument.dispatchEvent(new KeyboardEvent(type, opts));
+        const canvas = frame.contentDocument.querySelector('canvas');
+        if (canvas) canvas.dispatchEvent(new KeyboardEvent(type, opts));
+      } catch (_) {}
     };
 
-    document.querySelectorAll('.btn').forEach(btn => {
+    document.querySelectorAll('#controls .btn').forEach(btn => {
       const { code, key, kc } = btn.dataset;
       const keyCode = Number(kc);
 
@@ -82,34 +82,6 @@
       btn.addEventListener('touchstart', press, { passive: false });
       btn.addEventListener('touchend', release, { passive: false });
       btn.addEventListener('touchcancel', release, { passive: false });
-    });
-
-    fileInput.addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      try {
-        statusDiv.textContent = 'Reading Data.rsdk...';
-        const buffer = await file.arrayBuffer();
-        const dataBytes = new Uint8Array(buffer);
-
-        statusDiv.textContent = 'Booting RSDKv3 WebAssembly...';
-        const sdk = new Rsdkv3SDK({ config: { soundtrack: 1 } })
-          .assets({ data: dataBytes })
-          .storage({ namespace: 'sonic-cd' });
-
-        const play = await (typeof sdk.mount === 'function'
-          ? sdk.mount(stageDiv)
-          : typeof sdk.start === 'function'
-            ? sdk.start(stageDiv)
-            : sdk);
-
-        setupDiv.style.display = 'none';
-        controlsDiv.style.display = 'block';
-      } catch (err) {
-        statusDiv.textContent = 'Error: ' + err.message;
-        console.error(err);
-      }
     });
   </script>
 </body>
