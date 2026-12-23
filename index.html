@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Touch the RSDKv3</title>
+  <title>RSDKv3 Touch Web</title>
+  <script src="https://cdn.jsdelivr.net/npm/@wasm-gaming/rsdkv3-wasm@0.3.2/dist/rsdkv3/rsdkv3.sdk.min.js"></script>
   <style>
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: sans-serif; color: #fff; }
     #setup { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #111; z-index: 20; padding: 20px; text-align: center; }
     #setup input[type="file"] { padding: 12px; background: #222; border: 2px dashed #555; border-radius: 10px; color: #fff; }
+    #status { color: #aaa; font-size: 14px; max-width: 90%; word-break: break-word; }
     canvas { width: 100vw; height: 100vh; display: block; object-fit: contain; }
     #controls { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
     .btn {
@@ -28,9 +30,10 @@
 <body>
 
   <div id="setup">
-    <h2>Touch the RSDKv3</h2>
+    <h2>RSDKv3 Web Touch</h2>
     <p>Select your legal <strong>Data.rsdk</strong> file to start:</p>
     <input type="file" id="rsdkFile" accept=".rsdk" />
+    <div id="status">Ready.</div>
   </div>
 
   <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
@@ -44,12 +47,11 @@
     <div class="btn" id="start" data-code="Enter"      data-key="Enter"      data-kc="13">START</div>
   </div>
 
-  <script type="module">
-    import { createRSDKv3 } from 'https://jsdelivr.net';
-
+  <script>
     const fileInput = document.getElementById('rsdkFile');
     const setupDiv = document.getElementById('setup');
     const controlsDiv = document.getElementById('controls');
+    const statusDiv = document.getElementById('status');
     const canvas = document.getElementById('canvas');
 
     const fireKey = (type, code, key, keyCode) => {
@@ -83,15 +85,30 @@
       const file = e.target.files[0];
       if (!file) return;
 
-      const buffer = await file.arrayBuffer();
-      setupDiv.style.display = 'none';
-      controlsDiv.style.display = 'block';
+      try {
+        statusDiv.textContent = 'Reading Data.rsdk...';
+        const buffer = await file.arrayBuffer();
+        const dataBytes = new Uint8Array(buffer);
 
-      const engine = await createRSDKv3({
-        canvas,
-        dataFile: new Uint8Array(buffer)
-      });
-      engine.start();
+        const SDK = window.Rsdkv3SDK || window.RSDKv3SDK || window.wasmGaming?.Rsdkv3SDK;
+        if (!SDK) {
+          throw new Error('SDK failed to load from CDN. Check internet connection.');
+        }
+
+        statusDiv.textContent = 'Starting WebAssembly engine...';
+        const base = 'https://cdn.jsdelivr.net/npm/@wasm-gaming/rsdkv3-wasm@0.3.2/dist/rsdkv3/';
+        const session = await SDK
+          .withBaseUrl(base)
+          .withCanvas(canvas)
+          .withDataFile(dataBytes)
+          .start();
+
+        setupDiv.style.display = 'none';
+        controlsDiv.style.display = 'block';
+      } catch (err) {
+        statusDiv.textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
     });
   </script>
 </body>
